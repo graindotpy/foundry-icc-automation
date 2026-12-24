@@ -36,7 +36,7 @@ Apply the effect to the target from the ability's chat card, as usual. From then
 - Linked curses end on their own once every linked creature stands together.
 - Curses that depend on the monster end when it dies.
 
-An effect with a set duration stops when its time runs out. It still counts on the turn it ends.
+On Foundry 14, an effect with a set duration stops when its time runs out. It still counts on the turn it ends. On Foundry 13, remove it yourself when it's over.
 
 ### Life drain
 
