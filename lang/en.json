@@ -1,0 +1,14 @@
+{
+  "ICCAUTO": {
+    "Settings": {
+      "Enabled": {
+        "Name": "Enable Icecrown Citadel automation",
+        "Hint": "Turn every automation in this module on or off."
+      },
+      "Animations": {
+        "Name": "Play JB2A animations",
+        "Hint": "Uses Sequencer and JB2A when they are active."
+      }
+    }
+  }
+}

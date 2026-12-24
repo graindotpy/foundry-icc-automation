@@ -1,5 +1,5 @@
 /**
- * Icecrown Citadel Automation (Foundry v13, dnd5e 5.x)
+ * Icecrown Citadel Automation (Foundry v13 with dnd5e 5.x, Foundry v14 with dnd5e 6.x)
  *
  * Only runs on the active GM's client, so players' screens and controls are unchanged.
  * Only acts on items and effects that carry an "icc-automation" flag, so nothing else in
@@ -45,6 +45,9 @@
  *   { endsOnSourceDeath: true }   removed when the creature that applied it drops to 0 HP
  *   { onDeath: "..." }        GM note when the affected creature drops to 0 HP
  */
+import { activityType, allWithin, damageMessage, damageText as describeDamage, drainedHp, feetBetweenFootprints, firesOnTurn,
+  footprint, gmOnly, isOver, realDamage, sourceActor, tableRow, totalOfType } from "./rules.mjs";
+
 const MOD = "icc-automation";
 const INCAPACITATING = ["incapacitated", "paralyzed", "petrified", "stunned", "unconscious"];
 
@@ -54,9 +57,10 @@ const auto = (doc) => doc?.getFlag?.(MOD, "auto") ?? null;
 const log = (...args) => console.log(`${MOD} |`, ...args);
 
 Hooks.once("init", () => {
-  const reg = (key, name, hint, def) => game.settings.register(MOD, key, { name, hint, scope: "world", config: true, type: Boolean, default: def });
-  reg("enabled", "Enable Icecrown Citadel automation", "Turn every automation in this module on or off.", true);
-  reg("animations", "Play JB2A animations", "Uses Sequencer and JB2A when they are active.", true);
+  const reg = (key, label) => game.settings.register(MOD, key, { name: `ICCAUTO.Settings.${label}.Name`,
+    hint: `ICCAUTO.Settings.${label}.Hint`, scope: "world", config: true, type: Boolean, default: true });
+  reg("enabled", "Enabled");
+  reg("animations", "Animations");
 });
 
 /* ---------------- helpers ---------------- */
@@ -68,13 +72,8 @@ function tokenOf(actor) {
 
 /** Distance in feet between two tokens, edge to edge, counting adjacent squares as 5 ft. */
 function feetBetween(a, b) {
-  const size = canvas.grid.size, dist = canvas.grid.distance;
-  const ra = a.document.width * size / 2, rb = b.document.width * size / 2;
-  const ha = a.document.height * size / 2, hb = b.document.height * size / 2;
-  const dx = Math.max(0, Math.abs(a.center.x - b.center.x) - ra - rb);
-  const dy = Math.max(0, Math.abs(a.center.y - b.center.y) - ha - hb);
-  const gap = Math.round(Math.max(dx, dy) / size);
-  return (gap + 1) * dist;
+  const { size, distance } = canvas.grid;
+  return feetBetweenFootprints(footprint(a.document, size), footprint(b.document, size), { size, distance });
 }
 
 const isPlayerCharacter = (actor) => actor?.type === "character" || !!actor?.hasPlayerOwner;
@@ -82,11 +81,10 @@ const isDown = (actor) => (actor?.system?.attributes?.hp?.value ?? 1) <= 0;
 const isIncapacitated = (actor) => INCAPACITATING.some((s) => actor.statuses?.has(s)) || isDown(actor);
 const effectsOf = (actor) => actor?.appliedEffects ?? actor?.effects ?? [];
 
-function originActor(effect) {
-  let o = effect.origin ? fromUuidSync(effect.origin, { strict: false }) : null;
-  while (o && !(o instanceof Actor)) o = o.parent;
-  return o ?? null;
-}
+const originActor = (effect) => sourceActor(effect, {
+  resolve: (uuid) => fromUuidSync(uuid, { strict: false }),
+  isActor: (doc) => doc instanceof Actor,
+});
 
 /** Every actor currently represented on the canvas, plus world actors. */
 function sceneActors() {
@@ -104,13 +102,7 @@ function combatActors() {
 const damageLabel = (type) => CONFIG.DND5E.damageTypes[type]?.label ?? type ?? "";
 const abilityLabel = (ab) => CONFIG.DND5E.abilities[ab]?.label ?? ab;
 
-/** "takes 12 Poison damage" or "makes a DC 17 Constitution save: on a failure 12 Poison damage, half on a success". */
-function damageText(total, cfg) {
-  const dmg = `<strong>${total} ${damageLabel(cfg.damageType)}</strong> damage`;
-  if (!cfg.save) return `takes ${dmg}`;
-  const ok = cfg.save.onSave === "half" ? `, half (${Math.floor(total / 2)}) on a success` : ", none on a success";
-  return `makes a <strong>DC ${cfg.save.dc} ${abilityLabel(cfg.save.ability)}</strong> saving throw: on a failure ${dmg}${ok}`;
-}
+const damageText = (total, cfg) => describeDamage(total, cfg, { damageLabel, abilityLabel });
 
 async function animate(cfg, token, { radius = 0, target = null } = {}) {
   if (!setting("animations") || !game.modules.get("sequencer")?.active || !token) return;
@@ -144,7 +136,7 @@ async function gmRoll(actor, formula, rollData, flavor) {
     speaker: ChatMessage.getSpeaker({ actor }),
     flavor: flavor(roll.total),
     flags: { [MOD]: { automated: true } },
-  }, { rollMode: CONST.DICE_ROLL_MODES.PRIVATE });
+  }, gmOnly(game.release.generation));
   return roll;
 }
 
@@ -201,13 +193,14 @@ async function remindTurnDamage(affected, effect, cfg) {
     await gmRoll(src ?? affected, cfg.formula, src?.getRollData?.() ?? {}, (total) =>
       `<strong>${effect.name}</strong>: it's the ${when} of ${whose}'s turn. ${affected.name} ${damageText(total, cfg)}.${noteHtml(cfg)} <em>Not applied.</em>`);
   }
-  if (cfg.once) await effect.delete();
+  // v14 may already have removed an effect whose time ran out on this same turn
+  if (cfg.once && effect.parent?.effects?.has(effect.id)) await effect.delete();
 }
 
 /** Invocation of Blood: roll, then move the named effect to the creature the table points at. */
 async function runRotate(actor, item, cfg) {
   const roll = await gmRoll(actor, cfg.formula, actor.getRollData(), (total) => `<strong>${item.name}</strong>: rolled ${total}.`);
-  const row = (cfg.table ?? []).find((r) => roll.total >= r.min && roll.total <= r.max);
+  const row = tableRow(cfg.table, roll.total);
   if (!row) return;
   const holders = combatActors().filter((a) => !isPlayerCharacter(a) && a.effects.some((e) => e.name === cfg.effect));
   const chosen = holders.find((a) => a.name.includes(row.name));
@@ -222,8 +215,24 @@ async function runRotate(actor, item, cfg) {
   await gmPrompt(actor, item.name, `<p>${cfg.effect} moves to <strong>${chosen.name}</strong>.</p>`);
 }
 
-async function runTurn(combatant, when) {
-  const actor = combatant?.actor;
+/** Effects that fire at this moment: the ones on this creature, then the ones it put on others. */
+function dueEffects(actor, when) {
+  if (!actor) return [];
+  const due = [];
+  const collect = (affected, onSourceTurn) => {
+    for (const effect of effectsOf(affected)) {
+      const cfg = auto(effect);
+      if (isOver(effect) || !firesOnTurn(cfg, when, { onSourceTurn })) continue;
+      if (onSourceTurn && originActor(effect) !== actor) continue;
+      due.push({ affected, effect, cfg });
+    }
+  };
+  collect(actor, false);
+  for (const other of sceneActors()) collect(other, true);
+  return due;
+}
+
+async function runTurn(actor, when, due) {
   if (!actor) return;
   // the creature's own abilities
   for (const item of actor.items) {
@@ -233,21 +242,7 @@ async function runTurn(combatant, when) {
     else if (cfg.type === "reminder" && !isDown(actor)) await gmPrompt(actor, item.name, `<p>${cfg.text ?? ""}</p>`);
     else if (cfg.type === "rotate" && !isDown(actor)) await runRotate(actor, item, cfg);
   }
-  // effects on this creature that trigger on its own turn
-  for (const effect of [...effectsOf(actor)]) {
-    const cfg = auto(effect);
-    if (!["turnDamage", "reminder"].includes(cfg?.type) || cfg.when !== when || cfg.onSourceTurn || effect.disabled) continue;
-    await remindTurnDamage(actor, effect, cfg);
-  }
-  // effects this creature put on others that trigger on this creature's turn
-  for (const other of sceneActors()) {
-    for (const effect of [...effectsOf(other)]) {
-      const cfg = auto(effect);
-      if (!["turnDamage", "reminder"].includes(cfg?.type) || !cfg.onSourceTurn || cfg.when !== when || effect.disabled) continue;
-      if (originActor(effect) !== actor) continue;
-      await remindTurnDamage(other, effect, cfg);
-    }
-  }
+  for (const { affected, effect, cfg } of due) await remindTurnDamage(affected, effect, cfg);
   // other creatures' auras that affect this creature on its turn
   await runOtherAuras(actor, when);
 }
@@ -263,8 +258,13 @@ Hooks.on("updateCombat", async (combat, changed, options) => {
   if (!isActiveGM() || !combat.started) return;
   if ((options?.direction ?? 1) < 0) return; // going backwards: do nothing
   try {
-    if (prevId && prevId !== combat.combatant?.id) await runTurn(combat.combatants.get(prevId), "turnEnd");
-    await runTurn(combat.combatant, "turnStart");
+    const ending = prevId && prevId !== combat.combatant?.id ? combat.combatants.get(prevId)?.actor : null;
+    const starting = combat.combatant?.actor;
+    // Note what is due before rolling anything: v14 expires effects on the same turn change, and a curse that runs out
+    // on this turn still hurts one last time.
+    const atEnd = dueEffects(ending, "turnEnd"), atStart = dueEffects(starting, "turnStart");
+    await runTurn(ending, "turnEnd", atEnd);
+    await runTurn(starting, "turnStart", atStart);
   } catch (err) { console.error(`${MOD} | turn automation failed`, err); }
 });
 
@@ -279,22 +279,22 @@ Hooks.on("dnd5e.calculateDamage", (actor, damages, options) => {
 
 Hooks.on("dnd5e.applyDamage", async (target, amount, options) => {
   if (!isActiveGM() || options?.[MOD]) return;
-  const message = options?.origin ?? options?.originatingMessage;
-  if (!message?.getAssociatedItem) return;
+  const message = damageMessage(options);
+  if (!message) return;
   try {
     const source = message.getAssociatedActor();
     const item = message.getAssociatedItem();
     if (!source || source === target) return;
     const activity = message.getAssociatedActivity?.();
-    const isAttack = message.getFlag("dnd5e", "activity.type") === "attack";
-    const raw = (options.iccRaw ?? []).filter((d) => d.value > 0 && d.type && d.type !== "healing" && d.type !== "temphp");
+    const isAttack = activityType(message) === "attack";
+    const raw = realDamage(options.iccRaw);
     if (!raw.length) return;
 
     // Drain (applied automatically): lower the target's HP maximum by the damage of one type it took,
     // and heal the source by the same. The reduction is the sheet's "Temp Max HP" value, so the GM can edit it.
     const drain = auto(item);
     if (drain?.type === "drain") {
-      const n = (options.iccTaken ?? []).filter((d) => d.type === drain.damageType && d.value > 0).reduce((s, d) => s + d.value, 0);
+      const n = totalOfType(options.iccTaken, drain.damageType);
       if (n > 0) {
         // The monster heals automatically. Player characters are never changed: the GM gets the number to tell them.
         await source.applyDamage([{ value: n, type: "healing" }], { [MOD]: true });
@@ -303,11 +303,7 @@ Hooks.on("dnd5e.applyDamage", async (target, amount, options) => {
             `<p>${source.name} regains ${n} Hit Points. Tell ${target.name} their Hit Point maximum drops by <strong>${n}</strong> `
             + `(they lower it themselves, e.g. Temp Max HP -${n} on their sheet).</p>`);
         } else {
-          // Lower the maximum directly. dnd5e's "maximum" damage type also shifts current HP, which revived
-          // creatures already at 0 HP. Current HP only ever goes down here (capped to the new maximum).
-          const hp = target.system.attributes.hp;
-          const tempmax = (target.system._source.attributes.hp.tempmax ?? 0) - n;
-          const value = Math.min(hp.value, Math.max(0, hp.max - n));
+          const { tempmax, value } = drainedHp(target.system.attributes.hp, target.system._source.attributes.hp.tempmax, n);
           await target.update({ "system.attributes.hp.tempmax": tempmax, "system.attributes.hp.value": value }, { [MOD]: true });
           await gmPrompt(source, `${item.name}: ${target.name}`,
             `<p>${target.name}'s Hit Point maximum drops by ${n}, and ${source.name} regains ${n} Hit Points. `
@@ -321,7 +317,7 @@ Hooks.on("dnd5e.applyDamage", async (target, amount, options) => {
       const link = raw.map((d) => `<strong>${Math.floor(d.value)} ${damageLabel(d.type)}</strong>`).join(" + ");
       for (const cursed of sceneActors()) {
         if (cursed === target) continue;
-        const fx = effectsOf(cursed).find((e) => auto(e)?.type === "mirror" && !e.disabled && originActor(e) === source);
+        const fx = effectsOf(cursed).find((e) => auto(e)?.type === "mirror" && !isOver(e) && originActor(e) === source);
         if (!fx) continue;
         const cfg = auto(fx);
         await animate(cfg, tokenOf(target), { target: tokenOf(cursed) });
@@ -339,7 +335,7 @@ Hooks.on("dnd5e.applyDamage", async (target, amount, options) => {
     // Marked (reminder only): extra damage whenever the source damages this creature.
     for (const fx of effectsOf(target)) {
       const cfg = auto(fx);
-      if (cfg?.type !== "marked" || fx.disabled || originActor(fx) !== source) continue;
+      if (cfg?.type !== "marked" || isOver(fx) || originActor(fx) !== source) continue;
       await gmRoll(source, cfg.formula, source.getRollData(), (total) =>
         `<strong>${fx.name}</strong>: ${target.name} takes an extra <strong>${total} ${damageLabel(cfg.damageType)}</strong> damage. <em>Not applied.</em>`);
     }
@@ -460,7 +456,7 @@ async function checkLinks() {
   for (const token of canvas.tokens.placeables) {
     for (const e of token.actor?.effects ?? []) {
       const cfg = auto(e);
-      if (!cfg?.link) continue;
+      if (!cfg?.link || isOver(e)) continue;
       const key = `${originActor(e)?.uuid}|${e.name}`;
       if (!groups.has(key)) groups.set(key, { range: cfg.link, members: [] });
       groups.get(key).members.push({ token, effect: e });
@@ -468,7 +464,7 @@ async function checkLinks() {
   }
   for (const { range, members } of groups.values()) {
     if (members.length < 2) continue;
-    const allClose = members.every((a) => members.every((b) => a === b || feetBetween(a.token, b.token) <= range));
+    const allClose = allWithin(members, range, (a, b) => feetBetween(a.token, b.token));
     if (!allClose) continue;
     for (const { token, effect } of members) await token.actor.deleteEmbeddedDocuments("ActiveEffect", [effect.id]);
     await ChatMessage.create({
