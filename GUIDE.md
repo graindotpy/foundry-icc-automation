@@ -1,0 +1,63 @@
+---
+category: Running combat
+audience: GM
+---
+
+# Icecrown Citadel Automation
+
+Rolls and reminds you about the Icecrown Citadel monsters' auras, curses, life drain, death bursts and phase changes, so you don't have to remember them mid-fight.
+
+## What it's for
+
+Boss fights in Icecrown Citadel have a lot going on between turns: an aura that hurts everyone nearby, a curse that burns at the start of a player's turn, a creature that explodes when it dies. This module watches the fight and, at the right moment, rolls the damage and tells you who it hits.
+
+**It never touches a player character's hit points.** Rolls and notes go only to the GM in chat, marked "Not applied", and you tell the players what to take.
+
+## When to use it
+
+Turn it on in the Icecrown Citadel world and leave it on. It only reacts to monsters, abilities and effects that were set up for it, so other creatures and other fights are unaffected.
+
+It needs the combat tracker: turn-based auras and curses happen when you move the turn forward. Going back a turn doesn't roll anything.
+
+## How it plays at the table
+
+### Auras
+
+When a monster with an aura ends its turn, the damage is rolled and the message lists who is in range. Some auras work the other way round and roll when another creature starts its turn too close. If the ability needs a saving throw, the message gives the DC and what happens on a success. A monster that's stunned, down or otherwise incapacitated stops rolling the auras that need it awake.
+
+### Curses and lasting effects
+
+Apply the effect to the target from the ability's chat card, as usual. From then on:
+
+- Damage that comes every turn is rolled at the right moment, on the target's turn or the monster's.
+- One-time curses remove themselves once they've gone off.
+- Curses that copy a boss's attacks tell you what the cursed creature takes whenever the boss hits someone else.
+- Marks that add damage roll the extra each time the monster hurts the marked creature.
+- Linked curses end on their own once every linked creature stands together.
+- Curses that depend on the monster end when it dies.
+
+On Foundry 14, an effect with a set duration stops when its time runs out. It still counts on the turn it ends. On Foundry 13, remove it yourself when it's over.
+
+### Life drain
+
+When you apply damage from a draining attack, the monster heals by the amount of draining damage dealt. If the target is another monster, its hit point maximum drops too. If it's a player character, you get the number to pass on, and the player lowers their own maximum.
+
+### Hitting back, dying and changing phase
+
+- Monsters that hurt whoever hits them in melee roll that damage for you.
+- Monsters that explode on death roll the burst and list who is close enough.
+- A boss with a second phase doesn't drop the first time it reaches 0 hit points. Its hit points reset, and you get a note on what changes.
+- If a creature heals next to a monster that prevents healing, you get a warning to undo it.
+
+### Animations
+
+If Sequencer and a JB2A animation pack are turned on, some auras and curses also play an animation.
+
+## Settings
+
+Found under **Game Settings > Configure Settings > [Grainserver] Icecrown Citadel Automation**.
+
+| Setting | Who | Default | What it does |
+| --- | --- | --- | --- |
+| Enable Icecrown Citadel automation | GM | On | Turns every automation in this module on or off. |
+| Play JB2A animations | GM | On | Plays animations with auras and curses when Sequencer and JB2A are active. |
