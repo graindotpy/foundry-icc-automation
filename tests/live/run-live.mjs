@@ -155,7 +155,7 @@ function installHelpers(MOD) {
       icc.tok(target).object.control({ releaseOthers: true });
       el.targetingMode = "selected";
       await wait(300);
-      el.querySelector(".apply-button").click();
+      el.querySelector('[data-action="applyDamage"]').click();
       await wait(300);
       return message;
     },
