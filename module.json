@@ -1,0 +1,31 @@
+{
+  "id": "icc-automation",
+  "title": "Icecrown Citadel Automation",
+  "description": "Small GM-side helper for the Icecrown Citadel monsters: turn-based auras and curses, life drain, damage mirroring, death bursts and phase changes. Runs only on the GM's client and only acts on items and effects it has marked.",
+  "version": "0.4.1",
+  "authors": [
+    {
+      "name": "Adam"
+    }
+  ],
+  "compatibility": {
+    "minimum": "13",
+    "verified": "13.351",
+    "maximum": "13"
+  },
+  "relationships": {
+    "systems": [
+      {
+        "id": "dnd5e",
+        "type": "system",
+        "compatibility": {
+          "minimum": "5.0.0",
+          "verified": "5.3.3"
+        }
+      }
+    ]
+  },
+  "esmodules": [
+    "scripts/icc-automation.mjs"
+  ]
+}
