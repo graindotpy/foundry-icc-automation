@@ -153,7 +153,10 @@ function installHelpers(MOD) {
       const el = await icc.inCard(message, "damage-application");
       canvas.tokens.releaseAll();
       icc.tok(target).object.control({ releaseOthers: true });
-      el.targetingMode = "selected";
+      el.open = true;
+      // dnd5e 6 moved the target list into its own element
+      const targets = "targetingMode" in (el.targetList ?? {}) ? el.targetList : el;
+      targets.targetingMode = "selected";
       await wait(300);
       el.querySelector('[data-action="applyDamage"]').click();
       await wait(300);
