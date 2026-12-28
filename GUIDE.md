@@ -25,7 +25,7 @@ It needs the combat tracker: turn-based auras and curses happen when you move th
 
 ### Auras
 
-When a monster with an aura ends its turn, the damage is rolled and the card lists who is in range. Some auras work the other way round and roll when another creature starts its turn too close. If the ability needs a saving throw, the card gives the DC and what happens on a success, and has a button for half damage. With Combat Cards on, each creature also has a **Save** button: it rolls the save, only you see it, and **Apply** changes to what the creature really takes. If a player rolls their own save, press **Apply** or **½** to match it. A monster that's stunned, down or otherwise incapacitated stops rolling the auras that need it awake.
+When a monster with an aura ends its turn, the damage is rolled and the card lists who is in range. Some auras work the other way round and roll when another creature starts its turn too close. If the ability needs a saving throw, the card gives the DC and what happens on a success, and has a button for half damage. A monster that's stunned, down or otherwise incapacitated stops rolling the auras that need it awake.
 
 ### Curses and lasting effects
 
@@ -39,6 +39,12 @@ Apply the effect to the target from the ability's chat card, as usual. From then
 - Curses that depend on the monster end when it dies.
 
 On Foundry 14, an effect with a set duration stops when its time runs out. It still counts on the turn it ends. On Foundry 13, remove it yourself when it's over.
+
+### Saving throws
+
+With Combat Cards on (0.3 or later), every aura, curse and death burst that needs a saving throw asks for it on its card. Each creature has a **Save** button, and **Roll all** rolls the ones that are left. Only you see these rolls. After a save, **Apply** changes to what the creature really takes.
+
+If a player rolls their own save instead, press **Apply** when they fail. When they succeed, press **½** if the ability still does half damage, and nothing if it does none.
 
 ### Life drain
 
