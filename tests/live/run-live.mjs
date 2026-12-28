@@ -123,7 +123,11 @@ function installHelpers(MOD) {
       await fn();
       await icc.quiet();
       return game.messages.filter((m) => !before.has(m.id) && m.getFlag(MOD, "automated")).map((m) => ({
-        text: `${m.flavor ?? ""} ${m.content ?? ""}`.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(),
+        id: m.id, type: m.type, onSave: m.system?.onSave ?? null, targets: (m.system?.targets ?? []).map((t) => t.name),
+        // A card shows the name and the targets apart from the sentence.
+        text: [m.getFlag("grainserver-combat-cards", "card")?.name, `${m.flavor ?? ""} ${m.content ?? ""}`
+          + (m.type === "damage" && m.system.targets.length ? ` In range: ${m.system.targets.map((t) => t.name).join(", ")}.` : "")]
+          .filter(Boolean).join(": ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(),
         total: m.rolls[0]?.total ?? null, formula: m.rolls[0]?.formula ?? null,
         gmOnly: m.whisper.length > 0 && m.whisper.every((u) => game.users.get(u)?.isGM) }));
     },
@@ -303,7 +307,7 @@ try {
       return { nearTurn, cloudTurn, back, bossTurn, stunned, hero: icc.hp("Near") };
     });
     const shroud = r.nearTurn.find((m) => m.text.includes("Shroud"));
-    check("an aura rolls at the end of the monster's turn", shroud?.formula === "2d8" && /within 20 ft takes \d+ Psychic damage/.test(shroud.text), r.nearTurn);
+    check("an aura rolls at the end of the monster's turn", shroud?.formula === "2d8" && /within 20 ft takes \d+ Psychic damage/i.test(shroud.text), r.nearTurn);
     check("it names who is in range, and leaves out who is 5 ft too far", /In range: ICC Near\./.test(shroud?.text ?? ""), shroud);
     const blight = r.nearTurn.find((m) => m.text.includes("Gaseous Blight"));
     check("a room-wide aura hits others at the start of their turn, with dice from its own uses", blight?.formula?.replace(/\s/g, "") === "3d6"
@@ -349,12 +353,12 @@ try {
       return { flagged: !!slime, heroTurn, otherTurn, reckoningBefore, bossTurn, reckoningAfter, minionDies, targetBefore, bossDies,
         targetAfter: !!icc.fx("Other", "Target"), bombAfter: !!icc.fx("Other", "Bomb") };
     });
-    const has = (list, text) => list.some((m) => m.text.includes(text));
+    const has = (list, text) => list.some((m) => m.text.toLowerCase().includes(text.toLowerCase()));
     check("a curse applied from the chat card keeps its automation", r.flagged);
-    check("a curse rolls at the start of the cursed creature's turn", has(r.heroTurn, "Slime: it's the start of ICC Hero's turn. ICC Hero takes") && has(r.heroTurn, "Scrape it off."), r.heroTurn);
-    check("a curse that hurts at the end of its source's turn fires then", has(r.heroTurn, "Target: it's the end of ICC Boss's turn. ICC Other takes"), r.heroTurn);
+    check("a curse rolls at the start of the cursed creature's turn", has(r.heroTurn, "Slime: It's the start of ICC Hero's turn. ICC Hero takes") && has(r.heroTurn, "Scrape it off."), r.heroTurn);
+    check("a curse that hurts at the end of its source's turn fires then", has(r.heroTurn, "Target: It's the end of ICC Boss's turn. ICC Other takes"), r.heroTurn);
     check("a curse's reminder shows on the cursed creature's turn", has(r.otherTurn, "The bomb falls."), r.otherTurn);
-    check("a one-time curse fires on its source's next turn, then ends", r.reckoningBefore && has(r.bossTurn, "Reckoning: it's the start of ICC Boss's turn. ICC Hero takes") && !r.reckoningAfter, r);
+    check("a one-time curse fires on its source's next turn, then ends", r.reckoningBefore && has(r.bossTurn, "Reckoning: It's the start of ICC Boss's turn. ICC Hero takes") && !r.reckoningAfter, r);
     check("a mark's note shows when the marked creature drops", has(r.minionDies, "The mark pays out."), r.minionDies);
     check("curses that end with their source are removed when it drops", r.targetBefore && !r.targetAfter && has(r.bossDies, "Curses on ICC Other have ended."), r);
     check("other curses stay", r.bombAfter);
@@ -440,8 +444,45 @@ try {
     check("a mirror curse repeats the attack's damage for the cursed creature", has(r.mirrored, /ICC Boss hit ICC Hero with Blade\. ICC Cursed is cursed and takes the same damage: 7 Slashing/), { got: r.mirrored, card: r.cardType });
     check("only for attacks by the creature that placed it", !has(r.mirrored, /Champion Mark/) && !has(r.champion2, /Mirror/), { a: r.mirrored, b: r.champion2 });
     check("a mirror curse with its own dice rolls them", r.champion2.some((m) => /Champion Mark: ICC Champion hit ICC Hero, so ICC Cursed takes/.test(m.text) && m.formula === "2d12"), r.champion2);
+    if (v14) {
+      const [copy] = r.mirrored.filter((m) => m.text.includes("Mirror"));
+      check("the copied damage is a damage card for the cursed creature", copy?.type === "damage" && copy.total === 7 && copy.targets.join() === "ICC Cursed", copy);
+    }
     check("hitting the cursed creature itself mirrors nothing", !has(r.onCursed, /is cursed and takes/), r.onCursed);
     check("mirrored damage is never applied", r.cursedHp.value === 53, r.cursedHp);
+  });
+
+  if (v14) await group("cards", async () => {
+    const r = await inPage(async () => {
+      const boss = await icc.npc("Boss", [
+        icc.feat("Shroud", { type: "aura", when: "turnEnd", radius: 20, formula: "10", damageType: "psychic", save: { ability: "con", dc: 17, onSave: "half" }, note: "Magical." }),
+        icc.attack("Claw", { formula: "3", damage: "slashing" }),
+        icc.curse("Decay", { type: "marked", formula: "4", damageType: "necrotic" }),
+      ]);
+      const hero = await icc.hero("Hero"), wolf = await icc.npc("Wolf", [], { system: { traits: { dr: { value: ["psychic"] } } } });
+      await icc.place(boss, 5, 5); await icc.place(hero, 7, 5); await icc.place(wolf, 7, 6);
+      await icc.fight("Boss", "Hero", "Wolf");
+      const turn = await icc.turnTo("Hero");
+      const before = { hero: icc.hp("Hero").value, wolf: icc.hp("Wolf").value };
+      const press = async (id) => {
+        const el = await icc.inCard(game.messages.get(id), "damage-application");
+        el.open = true;
+        await icc.wait(300);
+        el.querySelector('[data-action="applyDamage"]').click();
+        await icc.wait(500);
+      };
+      await press(turn.find((m) => m.text.includes("Shroud")).id);
+      const after = { hero: icc.hp("Hero").value, wolf: icc.hp("Wolf").value };
+      await icc.afflict("Boss", "Decay", "Wolf");
+      const [mark] = await icc.during(() => icc.hit("Boss", "Claw", "Wolf"));
+      const again = await icc.during(() => press(mark.id));
+      return { turn, before, after, mark, again, wolf: icc.hp("Wolf").value };
+    });
+    const aura = r.turn.find((m) => m.text.includes("Shroud"));
+    check("rolled damage is a dnd5e damage card with its save and everyone in range as targets", aura?.type === "damage" && aura.total === 10 && aura.onSave === "half"
+      && aura.targets.toSorted().join() === "ICC Hero,ICC Wolf" && aura.gmOnly && /Magical\./.test(aura.text) && !/Not applied/.test(aura.text), r.turn);
+    check("nothing is applied until Apply is pressed on it", r.before.hero === 60 && r.before.wolf === 100 && r.after.hero === 50 && r.after.wolf === 95, r);
+    check("a mark's extra damage can be applied without setting the mark off again", r.mark?.total === 4 && r.wolf === 88 && r.again.length === 0, r);
   });
 
   await group("dropping", async () => {

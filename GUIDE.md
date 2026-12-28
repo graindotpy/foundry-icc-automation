@@ -11,7 +11,9 @@ Rolls and reminds you about the Icecrown Citadel monsters' auras, curses, life d
 
 Boss fights in Icecrown Citadel have a lot going on between turns: an aura that hurts everyone nearby, a curse that burns at the start of a player's turn, a creature that explodes when it dies. This module watches the fight and, at the right moment, rolls the damage and tells you who it hits.
 
-**It never touches a player character's hit points.** Rolls and notes go only to the GM in chat, marked "Not applied", and you tell the players what to take.
+**It never touches a player character's hit points by itself.** Rolls and notes go only to you in chat. Each damage roll is a damage card that already lists who it hits, so you either press **Apply** on it or tell the players what to take. With the Combat Cards module on, it looks the same as every other damage roll.
+
+(On Foundry 13 the damage is a plain message marked "Not applied", without buttons.)
 
 ## When to use it
 
@@ -23,7 +25,7 @@ It needs the combat tracker: turn-based auras and curses happen when you move th
 
 ### Auras
 
-When a monster with an aura ends its turn, the damage is rolled and the message lists who is in range. Some auras work the other way round and roll when another creature starts its turn too close. If the ability needs a saving throw, the message gives the DC and what happens on a success. A monster that's stunned, down or otherwise incapacitated stops rolling the auras that need it awake.
+When a monster with an aura ends its turn, the damage is rolled and the card lists who is in range. Some auras work the other way round and roll when another creature starts its turn too close. If the ability needs a saving throw, the card gives the DC and what happens on a success, and has a button for half damage. A monster that's stunned, down or otherwise incapacitated stops rolling the auras that need it awake.
 
 ### Curses and lasting effects
 
@@ -31,8 +33,8 @@ Apply the effect to the target from the ability's chat card, as usual. From then
 
 - Damage that comes every turn is rolled at the right moment, on the target's turn or the monster's.
 - One-time curses remove themselves once they've gone off.
-- Curses that copy a boss's attacks tell you what the cursed creature takes whenever the boss hits someone else.
-- Marks that add damage roll the extra each time the monster hurts the marked creature.
+- Curses that copy a boss's attacks give you a card with the cursed creature's damage whenever the boss hits someone else.
+- Marks that add damage roll the extra each time the monster hurts the marked creature. Applying that extra doesn't set the mark off again.
 - Linked curses end on their own once every linked creature stands together.
 - Curses that depend on the monster end when it dies.
 
@@ -45,7 +47,7 @@ When you apply damage from a draining attack, the monster heals by the amount of
 ### Hitting back, dying and changing phase
 
 - Monsters that hurt whoever hits them in melee roll that damage for you.
-- Monsters that explode on death roll the burst and list who is close enough.
+- Monsters that explode on death roll the burst, and the card lists who is close enough.
 - A boss with a second phase doesn't drop the first time it reaches 0 hit points. Its hit points reset, and you get a note on what changes.
 - If a creature heals next to a monster that prevents healing, you get a warning to undo it.
 
