@@ -34,7 +34,7 @@ over.
 
 - On v14, rolled damage is posted as a dnd5e `damage` message for the GM only, with the creatures it hits in
   `system.targets` and the save's effect in `system.onSave`, so it can be applied from the card. The
-  `grainserver-combat-cards` flag names the card when [Combat Cards](https://github.com/graindotpy/foundry-combat-cards) is
+  `grainserver-combat-cards` flag names the card, instead of the sentence, when [Combat Cards](https://github.com/graindotpy/foundry-combat-cards) is
   active. The message has no `system.item`, and damage applied from it sets off no other automation (no drain, mirror,
   mark or retaliation). On v13 it stays a plain roll with a sentence.
 - v14 expires effects on the same turn change that this module reacts to, so what's due is noted before anything is

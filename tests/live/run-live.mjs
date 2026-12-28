@@ -124,10 +124,10 @@ function installHelpers(MOD) {
       await icc.quiet();
       return game.messages.filter((m) => !before.has(m.id) && m.getFlag(MOD, "automated")).map((m) => ({
         id: m.id, type: m.type, onSave: m.system?.onSave ?? null, targets: (m.system?.targets ?? []).map((t) => t.name),
-        // A card shows the name and the targets apart from the sentence.
-        text: [m.flags["grainserver-combat-cards"]?.card?.name, `${m.flavor ?? ""} ${m.content ?? ""}`
+        // A card shows the targets apart from the sentence.
+        text: [`${m.flavor ?? ""} ${m.content ?? ""}`
           + (m.type === "damage" && m.system.targets.length ? ` In range: ${m.system.targets.map((t) => t.name).join(", ")}.` : "")]
-          .filter(Boolean).join(": ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(),
+          .join("").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(),
         total: m.rolls[0]?.total ?? null, formula: m.rolls[0]?.formula ?? null,
         gmOnly: m.whisper.length > 0 && m.whisper.every((u) => game.users.get(u)?.isGM) }));
     },

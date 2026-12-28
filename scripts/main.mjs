@@ -51,6 +51,7 @@ import { activityType, allWithin, damageMessage, damageNote, damageText as descr
   footprint, gmOnly, isOver, realDamage, sourceActor, tableRow, totalOfType } from "./rules.mjs";
 
 const MOD = "icc-automation";
+const CARDS = "grainserver-combat-cards";
 const INCAPACITATING = ["incapacitated", "paralyzed", "petrified", "stunned", "unconscious"];
 
 const setting = (key) => game.settings.get(MOD, key);
@@ -165,7 +166,9 @@ function describeTarget(actor) {
  */
 async function gmDamage(actor, doc, cfg, rollData, text, targets, { area = false, amounts = null } = {}) {
   const names = area ? targets.map((a) => tokenOf(a)?.name ?? a.name) : null;
-  const say = (total, card) => damageNote({ name: doc.name, text: text(total), names, note: cfg.note }, card);
+  // Combat Cards puts the name on the card. dnd5e's own card has no place for it, so there the sentence starts with it.
+  const named = game.modules.get(CARDS)?.active && game.settings.get(CARDS, "cards");
+  const say = (total, card) => damageNote({ name: card && named ? "" : doc.name, text: text(total), names, note: cfg.note }, card);
   if (!hasDamageCards()) {
     if (amounts) return gmPrompt(actor, `${doc.name}: ${targets.map((a) => a.name).join(", ")}`, `<p>${damageNote({ text: text(0), names }, false)}</p>`);
     return gmRoll(actor, cfg.formula, rollData, (total) => say(total, false));
@@ -180,7 +183,7 @@ async function gmDamage(actor, doc, cfg, rollData, text, targets, { area = false
     rolls: rolls.map((r) => r.toJSON()),
     sound: CONFIG.sounds.dice,
     system: { targets: targets.map(describeTarget), onSave: cfg.save?.onSave ?? null },
-    flags: { [MOD]: { automated: true }, "grainserver-combat-cards": { card: { name: doc.name, img: doc.img } } },
+    flags: { [MOD]: { automated: true }, [CARDS]: { card: { name: doc.name, img: doc.img } } },
   }, gmOnly(game.release.generation));
 }
 

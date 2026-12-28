@@ -117,8 +117,9 @@ test("GM-only rolls use each Foundry version's own option", () => {
 
 test("a damage card's text leaves out what the card shows", () => {
   const parts = { name: "Shroud", text: "each creature within 20 ft takes 9 Psychic damage.", names: ["Jaina", "Uther"], note: "Magical." };
-  assert.equal(R.damageNote(parts, true), "Each creature within 20 ft takes 9 Psychic damage. Magical.");
-  assert.equal(R.damageNote({ ...parts, names: [] }, true), "Each creature within 20 ft takes 9 Psychic damage. No one is in range. Magical.");
+  assert.equal(R.damageNote(parts, true), "<strong>Shroud</strong>: Each creature within 20 ft takes 9 Psychic damage. Magical.");
+  assert.equal(R.damageNote({ ...parts, name: "" }, true), "Each creature within 20 ft takes 9 Psychic damage. Magical.");
+  assert.equal(R.damageNote({ ...parts, name: "", names: [] }, true), "Each creature within 20 ft takes 9 Psychic damage. No one is in range. Magical.");
   assert.equal(R.damageNote(parts, false),
     "<strong>Shroud</strong>: each creature within 20 ft takes 9 Psychic damage. In range: Jaina, Uther. Magical. <em>Not applied.</em>");
   assert.equal(R.damageNote({ name: "Slime", text: "Uther takes 3." }, false), "<strong>Slime</strong>: Uther takes 3. <em>Not applied.</em>");

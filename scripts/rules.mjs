@@ -85,10 +85,10 @@ export function damageText(total, cfg, { damageLabel, abilityLabel }) {
 }
 
 /**
- * What a damage roll says. A card already shows the ability's name, the creatures it hits and whether damage was applied,
- * so there it's only the sentence. In a plain message it says all of that itself.
+ * What a damage roll says. A card already shows the creatures it hits and whether damage was applied. In a plain message it
+ * says all of that itself.
  * @param {object} parts
- * @param {string} [parts.name]     The ability or curse.
+ * @param {string} [parts.name]     The ability or curse, unless it's shown beside this text.
  * @param {string} parts.text       What happened.
  * @param {string[]|null} [parts.names]  Everyone in range, when that is what decides who is hit.
  * @param {string} [parts.note]     The GM's own note from the ability's config.
@@ -96,7 +96,7 @@ export function damageText(total, cfg, { damageLabel, abilityLabel }) {
  */
 export function damageNote({ name, text, names, note }, card) {
   const extra = note ? ` ${note}` : "";
-  if (card) return `${text.charAt(0).toUpperCase()}${text.slice(1)}${names && !names.length ? " No one is in range." : ""}${extra}`;
+  if (card) return `${name ? `<strong>${name}</strong>: ` : ""}${text.charAt(0).toUpperCase()}${text.slice(1)}${names && !names.length ? " No one is in range." : ""}${extra}`;
   const range = names ? ` In range: ${names.join(", ") || "no one"}.` : "";
   return `${name ? `<strong>${name}</strong>: ` : ""}${text}${range}${extra} <em>Not applied.</em>`;
 }
