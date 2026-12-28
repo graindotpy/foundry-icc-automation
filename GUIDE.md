@@ -25,7 +25,7 @@ It needs the combat tracker: turn-based auras and curses happen when you move th
 
 ### Auras
 
-When a monster with an aura ends its turn, the damage is rolled and the card lists who is in range. Some auras work the other way round and roll when another creature starts its turn too close. If the ability needs a saving throw, the card gives the DC and what happens on a success, and has a button for half damage. A monster that's stunned, down or otherwise incapacitated stops rolling the auras that need it awake.
+When a monster with an aura ends its turn, the damage is rolled and the card lists who is in range. Some auras work the other way round and roll when another creature starts its turn too close. If the ability needs a saving throw, the card gives the DC and what happens on a success, and has a button for half damage. With Combat Cards on, each creature also has a **Save** button: it rolls the save, only you see it, and **Apply** changes to what the creature really takes. If a player rolls their own save, press **Apply** or **½** to match it. A monster that's stunned, down or otherwise incapacitated stops rolling the auras that need it awake.
 
 ### Curses and lasting effects
 
