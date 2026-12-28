@@ -166,9 +166,8 @@ function describeTarget(actor) {
  */
 async function gmDamage(actor, doc, cfg, rollData, text, targets, { area = false, amounts = null } = {}) {
   const names = area ? targets.map((a) => tokenOf(a)?.name ?? a.name) : null;
-  // Combat Cards puts the name on the card. dnd5e's own card has no place for it, so there the sentence starts with it.
-  const named = game.modules.get(CARDS)?.active && game.settings.get(CARDS, "cards");
-  const say = (total, card) => damageNote({ name: card && named ? "" : doc.name, text: text(total), names, note: cfg.note }, card);
+  // dnd5e's own card has no place for the name, so the sentence starts with it. Combat Cards moves it to its header.
+  const say = (total, card) => damageNote({ name: doc.name, text: text(total), names, note: cfg.note }, card);
   if (!hasDamageCards()) {
     if (amounts) return gmPrompt(actor, `${doc.name}: ${targets.map((a) => a.name).join(", ")}`, `<p>${damageNote({ text: text(0), names }, false)}</p>`);
     return gmRoll(actor, cfg.formula, rollData, (total) => say(total, false));
