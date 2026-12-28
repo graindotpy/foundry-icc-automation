@@ -123,7 +123,7 @@ function installHelpers(MOD) {
       await fn();
       await icc.quiet();
       return game.messages.filter((m) => !before.has(m.id) && m.getFlag(MOD, "automated")).map((m) => ({
-        id: m.id, type: m.type, onSave: m.system?.onSave ?? null, targets: (m.system?.targets ?? []).map((t) => t.name),
+        id: m.id, type: m.type, onSave: m.system?.onSave ?? null, asks: m.flags["grainserver-combat-cards"]?.card?.save ?? null, targets: (m.system?.targets ?? []).map((t) => t.name),
         // A card shows the targets apart from the sentence.
         text: [`${m.flavor ?? ""} ${m.content ?? ""}`
           + (m.type === "damage" && m.system.targets.length ? ` In range: ${m.system.targets.map((t) => t.name).join(", ")}.` : "")]
@@ -479,10 +479,10 @@ try {
       return { turn, before, after, mark, again, wolf: icc.hp("Wolf").value };
     });
     const aura = r.turn.find((m) => m.text.includes("Shroud"));
-    check("rolled damage is a dnd5e damage card with its save and everyone in range as targets", aura?.type === "damage" && aura.total === 10 && aura.onSave === "half"
+    check("rolled damage is a dnd5e damage card with its save and everyone in range as targets", aura?.type === "damage" && aura.total === 10 && aura.onSave === "half" && aura.asks?.ability === "con" && aura.asks.dc === 17
       && aura.targets.toSorted().join() === "ICC Hero,ICC Wolf" && aura.gmOnly && /Magical\./.test(aura.text) && !/Not applied/.test(aura.text), r.turn);
     check("nothing is applied until Apply is pressed on it", r.before.hero === 60 && r.before.wolf === 100 && r.after.hero === 50 && r.after.wolf === 95, r);
-    check("a mark's extra damage can be applied without setting the mark off again", r.mark?.total === 4 && r.wolf === 88 && r.again.length === 0, r);
+    check("a mark's extra damage can be applied without setting the mark off again", r.mark?.total === 4 && !r.mark.asks && r.wolf === 88 && r.again.length === 0, r);
   });
 
   await group("dropping", async () => {

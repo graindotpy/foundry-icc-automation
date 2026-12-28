@@ -153,6 +153,9 @@ function describeTarget(actor) {
     img: token?.texture?.src ?? actor.img, ac: actor.system.attributes?.ac?.value ?? null };
 }
 
+/** The saving throw Combat Cards puts buttons for on the card. */
+const saveAsked = ({ save }) => (save ? { save: { ability: save.ability, dc: save.dc } } : {});
+
 /**
  * Roll damage that only the GM sees. Never applies it. On v14 it's a damage card whose targets are the creatures it hits.
  * @param {Actor} actor           Whose damage it is.
@@ -181,8 +184,8 @@ async function gmDamage(actor, doc, cfg, rollData, text, targets, { area = false
     flavor: say(rolls.reduce((sum, r) => sum + r.total, 0), true),
     rolls: rolls.map((r) => r.toJSON()),
     sound: CONFIG.sounds.dice,
-    system: { targets: targets.map(describeTarget), onSave: cfg.save?.onSave ?? null },
-    flags: { [MOD]: { automated: true }, [CARDS]: { card: { name: doc.name, img: doc.img } } },
+    system: { targets: targets.map(describeTarget), onSave: cfg.save ? (cfg.save.onSave ?? "none") : null },
+    flags: { [MOD]: { automated: true }, [CARDS]: { card: { name: doc.name, img: doc.img, ...saveAsked(cfg) } } },
   }, gmOnly(game.release.generation));
 }
 

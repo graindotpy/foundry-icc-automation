@@ -40,6 +40,12 @@ Apply the effect to the target from the ability's chat card, as usual. From then
 
 On Foundry 14, an effect with a set duration stops when its time runs out. It still counts on the turn it ends. On Foundry 13, remove it yourself when it's over.
 
+### Saving throws
+
+With Combat Cards on (0.3 or later), every aura, curse and death burst that needs a saving throw asks for it on its card. Each creature has a **Save** button, and **Roll all** rolls the ones that are left. Only you see these rolls. After a save, **Apply** changes to what the creature really takes.
+
+If a player rolls their own save instead, press **Apply** when they fail. When they succeed, press **½** if the ability still does half damage, and nothing if it does none.
+
 ### Life drain
 
 When you apply damage from a draining attack, the monster heals by the amount of draining damage dealt. If the target is another monster, its hit point maximum drops too. If it's a player character, you get the number to pass on, and the player lowers their own maximum.
