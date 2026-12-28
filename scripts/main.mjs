@@ -48,7 +48,7 @@
  *   { onDeath: "..." }        GM note when the affected creature drops to 0 HP
  */
 import { activityType, allWithin, damageMessage, damageNote, damageText as describeDamage, drainedHp, feetBetweenFootprints, firesOnTurn,
-  footprint, gmOnly, isOver, realDamage, sourceActor, tableRow, totalOfType } from "./rules.mjs";
+  footprint, gmOnly, isDead, isOver, realDamage, sourceActor, tableRow, totalOfType } from "./rules.mjs";
 
 const MOD = "icc-automation";
 const CARDS = "grainserver-combat-cards";
@@ -81,6 +81,9 @@ function feetBetween(a, b) {
 
 const isPlayerCharacter = (actor) => actor?.type === "character" || !!actor?.hasPlayerOwner;
 const isDown = (actor) => (actor?.system?.attributes?.hp?.value ?? 1) <= 0;
+/** An area hits whoever is down as well: only the dead are left out. */
+const isGone = (actor) => isDead({ type: actor?.type, important: actor?.system?.traits?.important,
+  hp: actor?.system?.attributes?.hp?.value, failures: actor?.system?.attributes?.death?.failure, statuses: actor?.statuses });
 const isIncapacitated = (actor) => INCAPACITATING.some((s) => actor.statuses?.has(s)) || isDown(actor);
 const effectsOf = (actor) => actor?.appliedEffects ?? actor?.effects ?? [];
 
@@ -198,7 +201,7 @@ async function runAura(actor, item, cfg) {
   const token = tokenOf(actor);
   if (!token) return ui.notifications.warn(`${item.name}: no token for ${actor.name} on this scene, roll it from the sheet.`);
   const inRange = canvas.tokens.placeables
-    .filter((t) => t !== token && t.actor && !isDown(t.actor) && (!cfg.radius || feetBetween(token, t) <= cfg.radius));
+    .filter((t) => t !== token && t.actor && !isGone(t.actor) && (!cfg.radius || feetBetween(token, t) <= cfg.radius));
   await animate(cfg, token, { radius: cfg.radius });
   const where = cfg.radius ? `within ${cfg.radius} ft` : "in the area";
   await gmDamage(actor, item, cfg, item.getRollData(), (total) => `each creature ${where} ${damageText(total, cfg)}.`,
@@ -207,7 +210,7 @@ async function runAura(actor, item, cfg) {
 
 /** Aura that affects other creatures on their own turn (e.g. "a creature that starts its turn within 10 feet"). */
 async function runOtherAuras(actor, when) {
-  if (isDown(actor)) return;
+  if (isGone(actor)) return;
   const token = tokenOf(actor);
   for (const holder of combatActors()) {
     if (holder === actor || isDown(holder)) continue;
@@ -463,7 +466,7 @@ async function onDropped(actor) {
     const cfg = auto(item);
     if (cfg?.type !== "onDeath") continue;
     const token = tokenOf(actor);
-    const inRange = token ? canvas.tokens.placeables.filter((t) => t !== token && t.actor && !isDown(t.actor) && feetBetween(token, t) <= cfg.radius) : [];
+    const inRange = token ? canvas.tokens.placeables.filter((t) => t !== token && t.actor && !isGone(t.actor) && feetBetween(token, t) <= cfg.radius) : [];
     await animate(cfg, token, { radius: cfg.radius });
     await gmDamage(actor, item, cfg, item.getRollData(), (total) =>
       `${actor.name} explodes. Each creature within ${cfg.radius} ft ${damageText(total, cfg)}.`, inRange.map((t) => t.actor), { area: true });

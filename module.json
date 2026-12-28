@@ -2,7 +2,7 @@
   "id": "icc-automation",
   "title": "[Grainserver] Icecrown Citadel Automation",
   "description": "Rolls and reminds for the Icecrown Citadel monsters: turn-based auras and curses, life drain, damage mirroring, death bursts and phase changes. Only the GM sees it, and it never changes a player character's hit points by itself.",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "authors": [{ "name": "graindotpy" }],
   "compatibility": { "minimum": "13", "verified": "14.371", "maximum": "14" },
   "relationships": {

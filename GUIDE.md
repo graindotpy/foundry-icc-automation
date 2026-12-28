@@ -25,7 +25,7 @@ It needs the combat tracker: turn-based auras and curses happen when you move th
 
 ### Auras
 
-When a monster with an aura ends its turn, the damage is rolled and the card lists who is in range. Some auras work the other way round and roll when another creature starts its turn too close. If the ability needs a saving throw, the card gives the DC and what happens on a success, and has a button for half damage. A monster that's stunned, down or otherwise incapacitated stops rolling the auras that need it awake.
+When a monster with an aura ends its turn, the damage is rolled and the card lists who is in range. That includes the monster's own allies and anyone lying at 0 hit points: only the dead are left out, and you choose who really takes the damage. Some auras work the other way round and roll when another creature starts its turn too close. If the ability needs a saving throw, the card gives the DC and what happens on a success, and has a button for half damage. A monster that's stunned, down or otherwise incapacitated stops rolling the auras that need it awake.
 
 ### Curses and lasting effects
 
@@ -53,7 +53,7 @@ When you apply damage from a draining attack, the monster heals by the amount of
 ### Hitting back, dying and changing phase
 
 - Monsters that hurt whoever hits them in melee roll that damage for you.
-- Monsters that explode on death roll the burst, and the card lists who is close enough.
+- Monsters that explode on death roll the burst, and the card lists who is close enough, allies and creatures at 0 hit points included.
 - A boss with a second phase doesn't drop the first time it reaches 0 hit points. Its hit points reset, and you get a note on what changes.
 - If a creature heals next to a monster that prevents healing, you get a warning to undo it.
 
