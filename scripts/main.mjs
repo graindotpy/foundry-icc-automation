@@ -5,8 +5,10 @@
  * Only acts on items and effects that carry an "icc-automation" flag, so nothing else in
  * the world is touched. Uses hooks only (no wrapping), so it can't clash with other modules.
  *
- * Design rule: the module rolls and reminds, it never changes a player character's HP. Rolls and
- * reminders go to the GM, who tells players what to apply. Automatic changes are limited to monsters
+ * Design rule: the module rolls and reminds, it never changes a player character's HP by itself. Rolls and
+ * reminders go to the GM. On Foundry v14 rolled damage is a dnd5e damage card with the creatures it hits as its
+ * targets, so the GM can press Apply on it; on v13 the GM tells players what to take. Automatic changes are limited to
+ * monsters
  * (drain healing and lowering a non-player's max HP, Invocation of Blood moving between the princes,
  * Putricide's phase change) and to effects ending on their own.
  *
@@ -45,10 +47,11 @@
  *   { endsOnSourceDeath: true }   removed when the creature that applied it drops to 0 HP
  *   { onDeath: "..." }        GM note when the affected creature drops to 0 HP
  */
-import { activityType, allWithin, damageMessage, damageText as describeDamage, drainedHp, feetBetweenFootprints, firesOnTurn,
+import { activityType, allWithin, damageMessage, damageNote, damageText as describeDamage, drainedHp, feetBetweenFootprints, firesOnTurn,
   footprint, gmOnly, isOver, realDamage, sourceActor, tableRow, totalOfType } from "./rules.mjs";
 
 const MOD = "icc-automation";
+const CARDS = "grainserver-combat-cards";
 const INCAPACITATING = ["incapacitated", "paralyzed", "petrified", "stunned", "unconscious"];
 
 const setting = (key) => game.settings.get(MOD, key);
@@ -140,7 +143,48 @@ async function gmRoll(actor, formula, rollData, flavor) {
   return roll;
 }
 
-const noteHtml = (cfg) => (cfg.note ? ` ${cfg.note}` : "");
+/** dnd5e 6 has a message type for damage, with targets and buttons to apply it. */
+const hasDamageCards = () => (game.release.generation >= 14) && ("damage" in CONFIG.ChatMessage.dataModels);
+
+/** Describe a creature the way dnd5e stores the targets of a roll. */
+function describeTarget(actor) {
+  const token = tokenOf(actor)?.document;
+  return { actor: actor.uuid, token: token?.uuid ?? null, name: token?.name ?? actor.name,
+    img: token?.texture?.src ?? actor.img, ac: actor.system.attributes?.ac?.value ?? null };
+}
+
+/**
+ * Roll damage that only the GM sees. Never applies it. On v14 it's a damage card whose targets are the creatures it hits.
+ * @param {Actor} actor           Whose damage it is.
+ * @param {Item|ActiveEffect} doc The ability or curse behind it, for the card's name and picture.
+ * @param {object} cfg            The automation: formula, damageType, save, note.
+ * @param {object} rollData
+ * @param {(total: number) => string} text  What happened, without the name, starting with a small letter or a name.
+ * @param {Actor[]} targets       Who takes it.
+ * @param {boolean} [area]        Whether the targets are whoever is in range, to be listed.
+ * @param {{value: number, type: string}[]} [amounts]  Damage that is copied instead of rolled.
+ */
+async function gmDamage(actor, doc, cfg, rollData, text, targets, { area = false, amounts = null } = {}) {
+  const names = area ? targets.map((a) => tokenOf(a)?.name ?? a.name) : null;
+  // dnd5e's own card has no place for the name, so the sentence starts with it. Combat Cards moves it to its header.
+  const say = (total, card) => damageNote({ name: doc.name, text: text(total), names, note: cfg.note }, card);
+  if (!hasDamageCards()) {
+    if (amounts) return gmPrompt(actor, `${doc.name}: ${targets.map((a) => a.name).join(", ")}`, `<p>${damageNote({ text: text(0), names }, false)}</p>`);
+    return gmRoll(actor, cfg.formula, rollData, (total) => say(total, false));
+  }
+  const parts = amounts ? amounts.map((d) => ({ formula: String(Math.floor(d.value)), type: d.type })) : [{ formula: String(cfg.formula), type: cfg.damageType }];
+  const rolls = await Promise.all(parts.map(({ formula, type }) =>
+    new CONFIG.Dice.DamageRoll(formula, rollData ?? {}, { type, types: [type].filter(Boolean) }).evaluate()));
+  await ChatMessage.implementation.create({
+    type: "damage",
+    speaker: ChatMessage.getSpeaker({ actor }),
+    flavor: say(rolls.reduce((sum, r) => sum + r.total, 0), true),
+    rolls: rolls.map((r) => r.toJSON()),
+    sound: CONFIG.sounds.dice,
+    system: { targets: targets.map(describeTarget), onSave: cfg.save?.onSave ?? null },
+    flags: { [MOD]: { automated: true }, [CARDS]: { card: { name: doc.name, img: doc.img } } },
+  }, gmOnly(game.release.generation));
+}
 
 /* ---------------- turn start / end ---------------- */
 
@@ -153,10 +197,9 @@ async function runAura(actor, item, cfg) {
   const inRange = canvas.tokens.placeables
     .filter((t) => t !== token && t.actor && !isDown(t.actor) && (!cfg.radius || feetBetween(token, t) <= cfg.radius));
   await animate(cfg, token, { radius: cfg.radius });
-  const names = inRange.length ? inRange.map((t) => t.name).join(", ") : "no one";
   const where = cfg.radius ? `within ${cfg.radius} ft` : "in the area";
-  await gmRoll(actor, cfg.formula, item.getRollData(), (total) =>
-    `<strong>${item.name}</strong>: each creature ${where} ${damageText(total, cfg)}. In range: ${names}.${noteHtml(cfg)} <em>Not applied.</em>`);
+  await gmDamage(actor, item, cfg, item.getRollData(), (total) => `each creature ${where} ${damageText(total, cfg)}.`,
+    inRange.map((t) => t.actor), { area: true });
 }
 
 /** Aura that affects other creatures on their own turn (e.g. "a creature that starts its turn within 10 feet"). */
@@ -174,9 +217,8 @@ async function runOtherAuras(actor, when) {
         if (!ht || !token || feetBetween(ht, token) > cfg.radius) continue;
       }
       const at = when === "turnEnd" ? "ends" : "starts";
-      await gmRoll(holder, cfg.formula, item.getRollData(), (total) =>
-        `<strong>${item.name}</strong>: ${actor.name} ${at} its turn ${cfg.radius ? `within ${cfg.radius} ft of ${holder.name}` : "in the area"} `
-        + `and ${damageText(total, cfg)}.${noteHtml(cfg)} <em>Not applied.</em>`);
+      await gmDamage(holder, item, cfg, item.getRollData(), (total) =>
+        `${actor.name} ${at} its turn ${cfg.radius ? `within ${cfg.radius} ft of ${holder.name}` : "in the area"} and ${damageText(total, cfg)}.`, [actor]);
     }
   }
 }
@@ -190,8 +232,8 @@ async function remindTurnDamage(affected, effect, cfg) {
     await animate(cfg, tokenOf(src), { target: tokenOf(affected) });
     const whose = cfg.onSourceTurn ? (src?.name ?? "the source") : affected.name;
     const when = cfg.when === "turnEnd" ? "end" : "start";
-    await gmRoll(src ?? affected, cfg.formula, src?.getRollData?.() ?? {}, (total) =>
-      `<strong>${effect.name}</strong>: it's the ${when} of ${whose}'s turn. ${affected.name} ${damageText(total, cfg)}.${noteHtml(cfg)} <em>Not applied.</em>`);
+    await gmDamage(src ?? affected, effect, cfg, src?.getRollData?.() ?? {}, (total) =>
+      `it's the ${when} of ${whose}'s turn. ${affected.name} ${damageText(total, cfg)}.`, [affected]);
   }
   // v14 may already have removed an effect whose time ran out on this same turn
   if (cfg.once && effect.parent?.effects?.has(effect.id)) await effect.delete();
@@ -280,7 +322,8 @@ Hooks.on("dnd5e.calculateDamage", (actor, damages, options) => {
 Hooks.on("dnd5e.applyDamage", async (target, amount, options) => {
   if (!isActiveGM() || options?.[MOD]) return;
   const message = damageMessage(options);
-  if (!message) return;
+  // Damage this module rolled itself sets nothing else off, or a mark would call for more damage without end.
+  if (!message || message.getFlag(MOD, "automated")) return;
   try {
     const source = message.getAssociatedActor();
     const item = message.getAssociatedItem();
@@ -322,12 +365,12 @@ Hooks.on("dnd5e.applyDamage", async (target, amount, options) => {
         const cfg = auto(fx);
         await animate(cfg, tokenOf(target), { target: tokenOf(cursed) });
         if (cfg.formula) {
-          await gmRoll(source, cfg.formula, source.getRollData(), (total) =>
-            `<strong>${fx.name}</strong>: ${source.name} hit ${target.name}, so ${cursed.name} takes <strong>${total} ${damageLabel(cfg.damageType)}</strong> damage. <em>Not applied.</em>`);
+          await gmDamage(source, fx, cfg, source.getRollData(), (total) =>
+            `${source.name} hit ${target.name}, so ${cursed.name} takes <strong>${total} ${damageLabel(cfg.damageType)}</strong> damage.`, [cursed]);
         } else {
-          await gmPrompt(source, `${fx.name}: ${cursed.name}`,
-            `<p>${source.name} hit ${target.name} with ${item.name}. ${cursed.name} is cursed and takes the same damage: ${link} `
-            + `(before ${cursed.name}'s own resistances). <em>Not applied.</em></p>`);
+          await gmDamage(source, fx, cfg, {}, () =>
+            `${source.name} hit ${target.name} with ${item?.name ?? "an attack"}. ${cursed.name} is cursed and takes the same damage: ${link} `
+            + `(before ${cursed.name}'s own resistances).`, [cursed], { amounts: raw });
         }
       }
     }
@@ -336,8 +379,8 @@ Hooks.on("dnd5e.applyDamage", async (target, amount, options) => {
     for (const fx of effectsOf(target)) {
       const cfg = auto(fx);
       if (cfg?.type !== "marked" || isOver(fx) || originActor(fx) !== source) continue;
-      await gmRoll(source, cfg.formula, source.getRollData(), (total) =>
-        `<strong>${fx.name}</strong>: ${target.name} takes an extra <strong>${total} ${damageLabel(cfg.damageType)}</strong> damage. <em>Not applied.</em>`);
+      await gmDamage(source, fx, cfg, source.getRollData(), (total) =>
+        `${target.name} takes an extra <strong>${total} ${damageLabel(cfg.damageType)}</strong> damage.`, [target]);
     }
 
     // Retaliate (reminder only): the attacker takes damage for hitting this creature.
@@ -346,9 +389,8 @@ Hooks.on("dnd5e.applyDamage", async (target, amount, options) => {
       for (const it of target.items) {
         const cfg = auto(it);
         if (cfg?.type !== "retaliate" || (cfg.melee && !melee)) continue;
-        await gmRoll(target, cfg.formula, it.getRollData(), (total) =>
-          `<strong>${it.name}</strong>: ${source.name} hit ${target.name}${cfg.melee ? " in melee" : ""} and takes `
-          + `<strong>${total} ${damageLabel(cfg.damageType)}</strong> damage.${noteHtml(cfg)} <em>Not applied.</em>`);
+        await gmDamage(target, it, cfg, it.getRollData(), (total) =>
+          `${source.name} hit ${target.name}${cfg.melee ? " in melee" : ""} and takes <strong>${total} ${damageLabel(cfg.damageType)}</strong> damage.`, [source]);
       }
     }
   } catch (err) { console.error(`${MOD} | damage automation failed`, err); }
@@ -419,10 +461,9 @@ async function onDropped(actor) {
     if (cfg?.type !== "onDeath") continue;
     const token = tokenOf(actor);
     const inRange = token ? canvas.tokens.placeables.filter((t) => t !== token && t.actor && !isDown(t.actor) && feetBetween(token, t) <= cfg.radius) : [];
-    const names = inRange.length ? inRange.map((t) => t.name).join(", ") : "no one";
     await animate(cfg, token, { radius: cfg.radius });
-    await gmRoll(actor, cfg.formula, item.getRollData(), (total) =>
-      `<strong>${item.name}</strong>: ${actor.name} explodes. Each creature within ${cfg.radius} ft ${damageText(total, cfg)}. In range: ${names}. <em>Not applied.</em>`);
+    await gmDamage(actor, item, cfg, item.getRollData(), (total) =>
+      `${actor.name} explodes. Each creature within ${cfg.radius} ft ${damageText(total, cfg)}.`, inRange.map((t) => t.actor), { area: true });
   }
 }
 

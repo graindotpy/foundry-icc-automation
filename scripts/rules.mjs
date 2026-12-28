@@ -84,5 +84,22 @@ export function damageText(total, cfg, { damageLabel, abilityLabel }) {
   return `makes a <strong>DC ${cfg.save.dc} ${abilityLabel(cfg.save.ability)}</strong> saving throw: on a failure ${dmg}${ok}`;
 }
 
+/**
+ * What a damage roll says. A card already shows the creatures it hits and whether damage was applied. In a plain message it
+ * says all of that itself.
+ * @param {object} parts
+ * @param {string} [parts.name]     The ability or curse, unless it's shown beside this text.
+ * @param {string} parts.text       What happened.
+ * @param {string[]|null} [parts.names]  Everyone in range, when that is what decides who is hit.
+ * @param {string} [parts.note]     The GM's own note from the ability's config.
+ * @param {boolean} card
+ */
+export function damageNote({ name, text, names, note }, card) {
+  const extra = note ? ` ${note}` : "";
+  if (card) return `${name ? `<strong>${name}</strong>: ` : ""}${text.charAt(0).toUpperCase()}${text.slice(1)}${names && !names.length ? " No one is in range." : ""}${extra}`;
+  const range = names ? ` In range: ${names.join(", ") || "no one"}.` : "";
+  return `${name ? `<strong>${name}</strong>: ` : ""}${text}${range}${extra} <em>Not applied.</em>`;
+}
+
 /** Options that make `Roll#toMessage` visible to the GM only. v14 renamed roll modes to message modes. */
 export const gmOnly = (generation) => (generation >= 14 ? { messageMode: "gm" } : { rollMode: "gmroll" });
