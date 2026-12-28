@@ -485,6 +485,32 @@ try {
     check("a mark's extra damage can be applied without setting the mark off again", r.mark?.total === 4 && !r.mark.asks && r.wolf === 88 && r.again.length === 0, r);
   });
 
+  await group("allies and the fallen", async () => {
+    const r = await inPage(async () => {
+      const boss = await icc.npc("Boss", [icc.feat("Shroud", { type: "aura", when: "turnEnd", radius: 20, formula: "10", damageType: "psychic" })], { token: { disposition: -1 } });
+      const dog = await icc.npc("Dog", [icc.feat("Stench", { type: "aura", others: true, when: "turnStart", radius: 20, formula: "10", damageType: "poison" })], { token: { disposition: -1 } });
+      const bomb = await icc.npc("Bomb", [icc.feat("Burst", { type: "onDeath", radius: 20, formula: "10", damageType: "fire" })], { hp: 10, token: { disposition: -1 } });
+      const ally = await icc.npc("Ally", [], { token: { disposition: -1 } }), corpse = await icc.npc("Corpse", [], { token: { disposition: -1 } });
+      const down = await icc.hero("Down"), lost = await icc.hero("Lost");
+      await icc.place(boss, 5, 5); await icc.place(dog, 6, 5); await icc.place(bomb, 5, 6); await icc.place(ally, 7, 5);
+      await icc.place(corpse, 7, 6); await icc.place(down, 6, 6); await icc.place(lost, 6, 7);
+      await icc.fight("Boss", "Down", "Ally", "Lost");
+      await icc.act("Down").update({ "system.attributes.hp.value": 0 });
+      await icc.act("Lost").update({ "system.attributes.hp.value": 0, "system.attributes.death.failure": 3 });
+      await icc.act("Corpse").update({ "system.attributes.hp.value": 0 });
+      await game.combat.createEmbeddedDocuments("Combatant", [{ tokenId: icc.tok("Dog").id, sceneId: canvas.scene.id, actorId: icc.tok("Dog").actorId, initiative: 1 }]);
+      const downTurn = await icc.turnTo("Down"), allyTurn = await icc.turnTo("Ally"), lostTurn = await icc.turnTo("Lost");
+      const burst = await icc.during(() => icc.act("Bomb").update({ "system.attributes.hp.value": 0 }));
+      return { downTurn, allyTurn, lostTurn, burst, sides: ["Boss", "Ally"].map((n) => icc.tok(n).disposition) };
+    });
+    const line = (list, name) => list.find((m) => m.text.includes(name))?.text ?? "";
+    const right = (text) => ["ICC Down", "ICC Ally", "ICC Dog"].every((n) => text.includes(n)) && !/ICC (?:Lost|Corpse)/.test(text);
+    check("an aura lists allies and a character at 0 hit points, but not the dead", r.sides[0] === r.sides[1] && right(line(r.downTurn, "Shroud")), r);
+    check("a death burst does too", right(line(r.burst, "Burst")), r.burst);
+    check("an aura on others' turns rolls for a character at 0 hit points and for an ally", /ICC Down starts its turn/.test(line(r.downTurn, "Stench")) && /ICC Ally starts its turn/.test(line(r.allyTurn, "Stench")), r);
+    check("it doesn't for a dead character", !line(r.lostTurn, "Stench"), r.lostTurn);
+  });
+
   await group("dropping", async () => {
     const r = await inPage(async () => {
       const horror = await icc.npc("Horror", [icc.feat("Blight Bomb", { type: "onDeath", radius: 15, formula: "8d6", damageType: "fire",

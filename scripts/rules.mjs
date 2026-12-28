@@ -19,6 +19,16 @@ export function feetBetweenFootprints(a, b, { size, distance }) {
   return (Math.round(Math.max(dx, dy) / size) + 1) * distance;
 }
 
+/**
+ * Whether a creature is dead, not just down. Characters (and NPCs marked as important) lie at 0 hit points until a third
+ * failed death save. Any other NPC dies at 0, unless it was knocked unconscious.
+ */
+export function isDead({ type, important = false, hp, failures = 0, statuses }) {
+  if (statuses?.has("dead")) return true;
+  if ((hp ?? 1) > 0) return false;
+  return type === "character" || important ? failures >= 3 : !statuses?.has("unconscious");
+}
+
 /** The chat message that damage was applied from. dnd5e passes it under either name. */
 export function damageMessage(options) {
   return [options?.origin, options?.originatingMessage].find((m) => typeof m?.getAssociatedItem === "function") ?? null;

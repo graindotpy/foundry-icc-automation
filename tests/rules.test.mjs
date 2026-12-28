@@ -26,6 +26,19 @@ test("a moving token counts at its destination, not where the animation has got 
   assert.deepEqual(R.footprint({ x: 0, y: 0, width: 2, height: 1 }, 50), { x: 0, y: 0, width: 100, height: 50 });
 });
 
+test("down isn't dead", () => {
+  const none = new Set(), dead = new Set(["dead"]), out = new Set(["unconscious"]);
+  assert.equal(R.isDead({ type: "character", hp: 0, statuses: none }), false);
+  assert.equal(R.isDead({ type: "character", hp: 0, failures: 2, statuses: out }), false);
+  assert.equal(R.isDead({ type: "character", hp: 0, failures: 3, statuses: out }), true);
+  assert.equal(R.isDead({ type: "character", hp: 0, statuses: dead }), true);
+  assert.equal(R.isDead({ type: "npc", hp: 0, statuses: none }), true);
+  assert.equal(R.isDead({ type: "npc", hp: 0, statuses: out }), false);
+  assert.equal(R.isDead({ type: "npc", important: true, hp: 0, statuses: none }), false);
+  assert.equal(R.isDead({ type: "npc", hp: 5, statuses: none }), false);
+  assert.equal(R.isDead({ type: "vehicle", hp: undefined, statuses: undefined }), false);
+});
+
 test("the damage message is found under either option name", () => {
   const m = { getAssociatedItem() {} };
   assert.equal(R.damageMessage({ origin: m }), m);
